@@ -407,6 +407,14 @@ clean:
 	rm -f $(BUILD_DIR_LINUX_DEBUG)/$(TARGET_LINUX_DEBUG_PYRAMID)
 
 # Help target
+# SDL3 front end (all four games): Linux build, and MS-DOS / FreeDOS / vmdos
+# build (DJGPP); see sdl/Makefile and msdos/README.md
+.PHONY: sdl msdos
+sdl:
+	$(MAKE) -C sdl
+msdos:
+	$(MAKE) -C msdos dist
+
 .PHONY: help
 help:
 	@echo "Available targets:"
@@ -451,6 +459,8 @@ help:
 	@echo ""
 	@echo "  make all-debug        - Build all games for Linux and Windows with debug symbols"
 	@echo "  make clean            - Remove all build files"
+	@echo "  make sdl              - Build the SDL3 versions for Linux (build/sdl)"
+	@echo "  make msdos            - Build the MS-DOS/FreeDOS versions (msdos/build/dist)"
 	@echo "  make help             - Show this help message"
 	@echo ""
 	@echo "Klondike and Pyramid Solitaire now include dual-engine support:"

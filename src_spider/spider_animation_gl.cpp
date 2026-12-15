@@ -1537,10 +1537,10 @@ void SolitaireGame::drawTableauPiles_gl() {
 void SolitaireGame::drawTableauPileDuringAnimationGL(size_t pile_index, int x, int tableau_base_y) {
   const auto &pile = tableau_[pile_index];
   
-  int cards_in_this_pile = (pile_index < 6) ? 6 : 5;
+  int cards_in_this_pile = (pile_index < 4) ? 6 : 5;
   int total_cards_before_this_pile = 0;
   for (int p = 0; p < pile_index; p++) {
-    total_cards_before_this_pile += (p < 6) ? 6 : 5;
+    total_cards_before_this_pile += (p < 4) ? 6 : 5;
   }
   
   int cards_to_draw = std::min(

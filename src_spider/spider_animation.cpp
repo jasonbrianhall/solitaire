@@ -676,13 +676,13 @@ void SolitaireGame::drawTableauPileDuringAnimation(cairo_t *cr, size_t pile_inde
   const auto &pile = tableau_[pile_index];
   
   // Use Spider-specific distribution logic:
-  // First 6 piles get 6 cards, last 4 piles get 5 cards
-  int cards_in_this_pile = (pile_index < 6) ? 6 : 5;
+  // First 4 piles get 6 cards, last 6 piles get 5 cards (54 cards; 50 left for 5 deals)
+  int cards_in_this_pile = (pile_index < 4) ? 6 : 5;
   
   // Calculate how many cards should be in piles before this one
   int total_cards_before_this_pile = 0;
   for (int p = 0; p < pile_index; p++) {
-    total_cards_before_this_pile += (p < 6) ? 6 : 5;
+    total_cards_before_this_pile += (p < 4) ? 6 : 5;
   }
   
   // Only draw cards that have already been dealt and are not currently animating
@@ -1138,7 +1138,7 @@ void SolitaireGame::updateDealAnimation() {
 
   // Check if we're done dealing and all cards have arrived
   if (all_cards_arrived &&
-      cards_dealt_ >= 54) { // Updated to 54 for Spider (6 piles * 6 cards + 4 piles * 5 cards)
+      cards_dealt_ >= 54) { // Updated to 54 for Spider (4 piles * 6 cards + 6 piles * 5 cards)
 #ifdef DEBUG
     std::cout << "All cards dealt, completing animation"
               << std::endl; // Debug output
@@ -1150,7 +1150,7 @@ void SolitaireGame::updateDealAnimation() {
 }
 
 void SolitaireGame::dealNextCard() {
-  if (cards_dealt_ >= 54) // 54 = total cards in initial Spider tableau (6 piles * 6 cards + 4 piles * 5 cards)
+  if (cards_dealt_ >= 54) // 54 = total cards in initial Spider tableau (4 piles * 6 cards + 6 piles * 5 cards)
     return;
 
 #ifdef DEBUG
@@ -1164,10 +1164,10 @@ void SolitaireGame::dealNextCard() {
   int cards_so_far = 0;
 
   // Spider has 10 tableau piles
-  // First 6 piles get 6 cards, last 4 piles get 5 cards
+  // First 4 piles get 6 cards, last 6 piles get 5 cards (54 cards; 50 left for 5 deals)
   // Determine the pile and card index for the current card
   for (int i = 0; i < 10; i++) {
-    int pile_size = (i < 6) ? 6 : 5; // First 6 piles have 6 cards, last 4 have 5
+    int pile_size = (i < 4) ? 6 : 5; // First 4 piles have 6 cards, last 6 have 5
     
     if (cards_so_far + pile_size > cards_dealt_) {
       pile_index = i;
