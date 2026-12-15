@@ -60,7 +60,9 @@ Playing
 -------
 
 Mouse: drag cards; double-click sends a card to a foundation (FreeCell: or a
-free cell); right-click finishes what it can automatically.
+free cell); right-click finishes what it can automatically (in FreeCell it
+sends the card to a foundation, or else to a free cell, as in the GTK
+version).
 
 Keyboard: the arrow keys move a yellow cursor over the piles (Up/Down also
 moves along a column), Enter picks up the cards at the cursor and Enter again

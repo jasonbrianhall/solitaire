@@ -345,7 +345,8 @@ void CardApp::showHelp() {
 
 void CardApp::showKeys() {
   std::string k =
-      "Mouse: drag cards to move them. Right-click: auto finish.\n\n"
+      "Mouse: drag cards to move them. Right-click: auto finish (FreeCell: the card to a "
+      "foundation or a free cell).\n\n"
       "Arrow keys: move the cursor. Enter: pick up the cards at the cursor, then Enter again on "
       "where they go. Esc: put them back.\n"
       "Space: the stock.   F: auto finish.\n"
@@ -1245,7 +1246,15 @@ void CardApp::mouseDown(int x, int y, int button, int clicks) {
   int p, i;
   if (!hitTest(x, y, p, i)) return;
   if (button == SDL_BUTTON_RIGHT) {
-    autoFinish();
+    pushUndo();
+    if (rightClick(p, i)) {
+      countMove();
+      afterMove();
+      checkWin();
+      dirty_ = true;
+    } else {
+      dropUndo();
+    }
     return;
   }
   if (button != SDL_BUTTON_LEFT) return;
@@ -1555,7 +1564,7 @@ void CardApp::keyDown(SDL_Keycode key, SDL_Keymod mod) {
 // SOLITAIRE_SCRIPT=file runs commands, one a line, as if typed and clicked:
 //   wait MS | move X Y | click X Y [right] | dclick X Y | drag X1 Y1 X2 Y2
 //   key NAME [ctrl|shift|alt] | seed N | finish | shot FILE.BMP | dump FILE | quit
-//   pclick PILE INDEX | pdrag PILE INDEX TOPILE | set PILE CARDS.. | testwin
+//   pclick / prclick PILE INDEX | pdrag PILE INDEX TOPILE | set PILE CARDS.. | testwin
 // For testing the game on systems without a person at the keyboard (DOSBox
 // runs, CI); nothing happens without the variable.
 void CardApp::loadScript() {
@@ -1654,15 +1663,16 @@ void CardApp::runScript() {
       startWin();
       winSetting_ = keep;
     }
-    else if (sc == "pclick" || sc == "pdrag") {   // pclick PILE INDEX / pdrag PILE INDEX TOPILE
+    else if (sc == "pclick" || sc == "prclick" || sc == "pdrag") {   // pclick / prclick (right) PILE INDEX, pdrag PILE INDEX TOPILE
       sscanf(rest.c_str(), "%d %d %d", &a, &b, &c);
-      if (a >= 0 && a < (int)piles_.size() && (sc == "pclick" || (c >= 0 && c < (int)piles_.size()))) {
+      if (a >= 0 && a < (int)piles_.size() && (sc != "pdrag" || (c >= 0 && c < (int)piles_.size()))) {
         Rect r = b >= 0 && b < (int)piles_[a].size() ? cardRect(a, b) : Rect(geo_[a].x, geo_[a].y, cw_, ch_);
         int x = r.x + r.w / 2, y = r.y + 8;
-        if (sc == "pclick") {
+        if (sc != "pdrag") {
+          int btn = sc == "prclick" ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
           mouseMotion(x, y);
-          mouseDown(x, y, SDL_BUTTON_LEFT, 1);
-          mouseUp(x, y, SDL_BUTTON_LEFT);
+          mouseDown(x, y, btn, 1);
+          mouseUp(x, y, btn);
         } else {
           Rect t = piles_[c].empty() ? Rect(geo_[c].x, geo_[c].y, cw_, ch_) : cardRect(c, (int)piles_[c].size() - 1);
           int tx = t.x + t.w / 2, ty = t.y + 8 + (y - r.y);

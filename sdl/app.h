@@ -87,6 +87,9 @@ protected:
   // index -1: the empty slot was clicked. Return true if it did something.
   virtual bool click(int pile, int index) { (void)pile; (void)index; return false; }
   virtual bool doubleClick(int pile, int index) { (void)pile; (void)index; return false; }
+  // Right-click on a card: true if the game moved something. The default
+  // (Klondike's) finishes the game automatically.
+  virtual bool rightClick(int pile, int index) { (void)pile; (void)index; autoFinish(); return false; }
   // One automatic move to a foundation (with an animation); false: none left
   virtual bool autoStep() { return false; }
   // After a move or animation: turn up cards, take off finished runs, ...

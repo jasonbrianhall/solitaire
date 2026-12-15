@@ -154,6 +154,13 @@ private:
     return false;
   }
 
+  // Right-click, as in the GTK version: the card to a foundation, or
+  // (from a column) to the first empty free cell
+  bool rightClick(int p, int i) override {
+    if (i < 0 || isFound(p)) return false;
+    return doubleClick(p, (int)piles_[p].size() - 1);
+  }
+
   bool autoStep() override {
     for (int c = 0; c < cells(); ++c)
       if (toFoundation(c)) return true;
@@ -248,8 +255,8 @@ private:
            "The free cells (top left) each hold one card for a while.\n\n"
            "A run of cards can be moved together if there's room to have moved it one card at "
            "a time: (free cells + 1) x 2 for each empty column.\n\n"
-           "Double-click a card to send it to a foundation, or else to a free cell. "
-           "Right-click or F moves everything it can to the foundations.\n\n"
+           "Double-click or right-click a card to send it to a foundation, or else to a free "
+           "cell. F moves everything it can to the foundations.\n\n"
            "Double FreeCell: two decks, six free cells, ten columns; each foundation goes from "
            "Ace to King twice.";
   }
