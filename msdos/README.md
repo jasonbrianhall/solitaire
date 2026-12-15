@@ -85,7 +85,7 @@ empty columns).
 Building
 --------
 
-Like WarpNES, this builds in Docker: with Docker installed (and no DJGPP
+This builds in Docker: with Docker installed (and no DJGPP
 on the PATH) `make` pulls the djfdyuruiry/djgpp image and compiles
 everything in one container.
 
@@ -100,16 +100,14 @@ everything in one container.
 prebuilt ones: https://github.com/andrewwutw/build-djgpp/releases) and no
 Docker.
 
-SDL3 (with its DOS port and the small fixes WarpNES made to it for vmdos and
-real hardware), its generated config headers and CWSDPMI are not copied here:
-they're used from WarpNES's msdos folder
-(https://github.com/jasonbrianhall/warpnes), which is also mounted into the
-container. A warpnes checkout next to this one (../../warpnes/msdos) is found
-by itself; otherwise `make fetch` clones a shallow copy into msdos/warpnes,
-or say where it is:
+Everything the build needs besides the compiler is in this folder:
 
-    make WARPNES_MSDOS=/path/to/warpnes/msdos
-
+  * SDL3/ -- the part of SDL3 (https://libsdl.org, zlib license, see
+    SDL3/LICENSE.txt) that the DOS build compiles: its DOS port, with the
+    SDLPoP-DOS changes to its keyboard and mouse handling
+  * sdl3-config/ -- SDL's generated config headers for DJGPP
+  * cwsdpmi/ -- CWSDPMI r7 by Charles W. Sandmann (see cwsdpmi/src/COPYING.CWS
+    and cwsdpmi/bin/cwsdpmi.doc), whose stub goes in front of the EXE
 
 Testing without a keyboard
 --------------------------

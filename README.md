@@ -67,8 +67,8 @@ make help             # Show available make targets
 #### MS-DOS / FreeDOS / vmdos Build (SDL3)
 All four games also have an SDL3 front end (`sdl/`) that runs on MS-DOS and
 FreeDOS (including [vmdos](https://github.com/jasonbrianhall/vmdos)) as well as
-Linux. The DOS build uses DJGPP and SDL3's DOS port from
-[WarpNES](https://github.com/jasonbrianhall/warpnes):
+Linux. The DOS build uses DJGPP and SDL3's DOS port, which is in msdos/
+with everything else it needs:
 ```bash
 make msdos            # msdos/build/dist/SOLITAIR: KLONDIKE.EXE FREECELL.EXE SPIDER.EXE PYRAMID.EXE
 make sdl              # the same games for Linux, in build/sdl (needs SDL3)

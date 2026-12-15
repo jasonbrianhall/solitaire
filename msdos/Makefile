@@ -7,13 +7,12 @@
 #   make run GAME=klondike    try one in DOSBox(-X)
 #   make clean
 #
-# SDL3 with its DOS port, the SDL config headers and CWSDPMI come from
-# WarpNES's msdos folder (https://github.com/jasonbrianhall/warpnes), so they
-# aren't copied here. Point WARPNES_MSDOS at it; by default a warpnes checkout
-# next to this one (../../warpnes/msdos) is used, or `make fetch` clones one
-# into msdos/warpnes.
+# Everything the DOS build needs besides the compiler is in this folder:
+# SDL3/ (the part of SDL3 the DOS build compiles, with its DOS port and the
+# SDLPoP-DOS keyboard and mouse fixes), sdl3-config/ (its generated config
+# headers) and cwsdpmi/ (the DPMI host put in front of the EXE).
 #
-# The compiler, as in WarpNES: the djfdyuruiry/djgpp Docker image (pulled
+# The compiler: the djfdyuruiry/djgpp Docker image (pulled
 # automatically) when there's no DJGPP cross compiler on the PATH
 # (i586-pc-msdosdjgpp-g++; prebuilt:
 # https://github.com/andrewwutw/build-djgpp/releases). DOCKER=1 / DOCKER=0
@@ -24,10 +23,9 @@ BUILD   := build
 GAMES   := klondike freecell spider pyramid
 COMMON  := app gfx cards ui video sound zipfile stb_impl
 
-WARPNES_MSDOS ?= $(firstword $(wildcard ../../warpnes/msdos warpnes/msdos))
-SDL     := $(WARPNES_MSDOS)/SDL3
-SDLCONF := $(WARPNES_MSDOS)/sdl3-config
-CWSDPMI := $(WARPNES_MSDOS)/cwsdpmi/bin
+SDL     := SDL3
+SDLCONF := sdl3-config
+CWSDPMI := cwsdpmi/bin
 SDL3_LIB = $(BUILD)/libSDL3.a
 
 DJGPP_IMAGE = djfdyuruiry/djgpp
@@ -39,10 +37,9 @@ DOCKER := $(if $(shell command -v $(CROSS)gcc 2>/dev/null),0,1)
 endif
 
 ifeq ($(DOCKER),1)
-# The solitaire tree (and WarpNES's msdos folder) are mounted; make runs
-# again inside the image with DOCKER=0 and the tools without a prefix.
-WARPNES_ABS := $(abspath $(WARPNES_MSDOS))
-RUN = docker run --rm -v $(abspath ..):/src:z -v $(WARPNES_ABS):/warpnes:z -w /src/msdos \
+# The repository is mounted; make runs again inside the image with DOCKER=0
+# and the tools without a prefix.
+RUN = docker run --rm -v $(abspath ..):/src:z -w /src/msdos \
       -u $(USER_ID):$(GROUP_ID) $(DJGPP_IMAGE) /bin/sh -c
 else
 CC_DOS   = $(CROSS)gcc
@@ -53,15 +50,10 @@ endif
 
 EXES = $(addprefix $(BUILD)/,$(addsuffix .exe,$(GAMES)))
 
-all: check-warpnes $(EXES)
+all: check-sdl $(EXES)
 
-check-warpnes:
-	@test -d "$(SDL)/src/video/dos" || { echo "SDL3 for DOS not found (WARPNES_MSDOS=$(WARPNES_MSDOS))."; \
-	  echo "Run 'make fetch', or make WARPNES_MSDOS=/path/to/warpnes/msdos"; exit 1; }
-
-# A shallow copy of WarpNES, just for its msdos folder
-fetch:
-	test -d warpnes || git clone --depth 1 https://github.com/jasonbrianhall/warpnes warpnes
+check-sdl:
+	@test -d "$(SDL)/src/video/dos" || { echo "SDL3 for DOS is missing from $(CURDIR)/SDL3"; exit 1; }
 
 # ---------------------------------------------------------------- SDL3
 SDL_CFLAGS = -O2 -DNDEBUG -fno-strict-aliasing -w \
@@ -70,7 +62,7 @@ SDL_CFLAGS = -O2 -DNDEBUG -fno-strict-aliasing -w \
              -I$(SDLCONF)/build_config -I$(SDLCONF) -I$(SDL)/include -I$(SDL)/src \
              -idirafter $(SDL)/src/video/khronos
 
-# The SDL3 sources for DJGPP (as WarpNES's msdos/Makefile builds them)
+# The SDL3 sources for DJGPP
 SDL_SRCS = \
   src/SDL.c \
   src/SDL_assert.c \
@@ -296,8 +288,8 @@ pull-djgpp:
 # One container builds everything (make -j inside it); the EXEs come out in
 # build/ as with a local compiler.
 JOBS ?= $(shell nproc 2>/dev/null || echo 2)
-docker-build: check-warpnes | pull-djgpp
-	$(RUN) "make -j$(JOBS) DOCKER=0 CROSS= CC_DOS=gcc CXX_DOS=g++ AR_DOS=ar EXE2COFF=exe2coff WARPNES_MSDOS=/warpnes $(EXES)"
+docker-build: check-sdl | pull-djgpp
+	$(RUN) "make -j$(JOBS) DOCKER=0 CROSS= CC_DOS=gcc CXX_DOS=g++ AR_DOS=ar EXE2COFF=exe2coff $(EXES)"
 
 $(EXES): docker-build ;
 
@@ -348,4 +340,4 @@ run: dist
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all check-warpnes fetch dist run clean
+.PHONY: all check-sdl dist run clean
