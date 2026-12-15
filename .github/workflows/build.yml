@@ -148,6 +148,46 @@ jobs:
         path: Solitaire-GTK-Portable.zip
         retention-days: 7
 
+  build-msdos:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    # SDL3 with its DOS port, its config headers and CWSDPMI come from WarpNES
+    - name: Check out WarpNES (SDL3 for DOS)
+      uses: actions/checkout@v4
+      with:
+        repository: jasonbrianhall/warpnes
+        path: warpnes
+
+    - name: Install DJGPP cross compiler
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libfl2 zip
+        curl -sSL -o djgpp.tar.bz2 https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
+        sudo tar xjf djgpp.tar.bz2 -C /opt
+        echo "/opt/djgpp/bin" >> "$GITHUB_PATH"
+
+    - name: Build MS-DOS version
+      working-directory: msdos
+      run: |
+        make -j"$(nproc)" DOCKER=0 WARPNES_MSDOS="$GITHUB_WORKSPACE/warpnes/msdos" dist
+        ls -la build/dist/SOLITAIR
+
+    # The EXEs (CWSDPMI inside), CARDS.ZIP, SOUND.ZIP and the README; libSDL3.a
+    # and the object files are only for building and stay behind
+    - name: Package
+      working-directory: msdos/build/dist
+      run: zip -r "$GITHUB_WORKSPACE/Solitaire-DOS.zip" SOLITAIR
+
+    - name: Upload DOS Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Solitaire-DOS.zip
+        path: Solitaire-DOS.zip
+        retention-days: 7
+
   build-msi-windows:
     needs: build-linux
     runs-on: windows-latest
@@ -819,7 +859,7 @@ jobs:
         path: Solitaire-GTK.msix
 
   create-release:
-    needs: [build-linux, build-msi-windows, build-msix-windows]
+    needs: [build-linux, build-msi-windows, build-msix-windows, build-msdos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -844,6 +884,12 @@ jobs:
         name: Solitaire-GTK-Portable.zip
         path: release
 
+    - name: Download DOS Artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: Solitaire-DOS.zip
+        path: release
+
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
       with:
@@ -851,6 +897,7 @@ jobs:
           release/Solitaire-GTK.msi
           release/Solitaire-GTK.msix
           release/Solitaire-GTK-Portable.zip
+          release/Solitaire-DOS.zip
         tag_name: ${{ github.ref == 'refs/heads/master' && format('v{0}', github.run_number) || format('dev-v{0}', github.run_number) }}
         name: ${{ github.ref == 'refs/heads/master' && format('Release v{0}', github.run_number) || format('Dev Build v{0}', github.run_number) }}
         draft: false
@@ -870,6 +917,7 @@ jobs:
           - **Solitaire-GTK.msi** - Windows installer with uninstall support
           - **Solitaire-GTK.msix** - Unsigned package ready for Microsoft Store submission
           - **Solitaire-GTK-Portable.zip** - Portable version (no installation required)
+          - **Solitaire-DOS.zip** - MS-DOS / FreeDOS / vmdos version (KLONDIKE.EXE, FREECELL.EXE, SPIDER.EXE, PYRAMID.EXE with CARDS.ZIP and SOUND.ZIP; needs VESA 640x480 hicolor)
           
           ### 🎮 Games Included
           - 🂡 **Klondike Solitaire** - The classic card game
