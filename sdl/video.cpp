@@ -146,7 +146,9 @@ bool open(const char *title, const std::string &preferred) {
   if (DOS) {
     // straight copies to video memory, no vsync wait: the game only sends
     // the parts of the screen that changed
+#ifdef SDL_HINT_DOS_ALLOW_DIRECT_FRAMEBUFFER   // WarpNES's SDL3 (DOS port) only
     SDL_SetHint(SDL_HINT_DOS_ALLOW_DIRECT_FRAMEBUFFER, "1");
+#endif
     listModes();
     const char *env = getenv("SOLITAIRE_VIDEO");
     int idx = pickMode(env && *env ? env : preferred.c_str());
