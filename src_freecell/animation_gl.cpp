@@ -685,6 +685,13 @@ void FreecellGame::drawCardFragment_gl(const CardFragment &fragment, const Anima
 }
 
 void FreecellGame::drawWinAnimation_gl(GLuint shaderProgram, GLuint VAO) {
+  if (falling_win_) {
+    for (const auto &stamp : falling_.stamps()) {
+      drawCard_gl(stamp.card, stamp.x, stamp.y, true);
+    }
+    return;
+  }
+
   for (const auto &anim_card : animated_cards_) {
     if (!anim_card.active) {
       continue;

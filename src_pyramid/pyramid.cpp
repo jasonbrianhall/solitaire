@@ -719,8 +719,9 @@ void PyramidGame::initializeGame() {
 #else
         //showDirectoryStructureDialog(".");
 #endif
-        showMissingFileDialog("cards.zip", "Card images are required to play this game.");
-        exit(2); // Exit code 2: Missing required cards.zip
+        // Play with cards drawn by the program instead
+        std::cerr << "Using drawn cards instead.\n";
+        deck_ = cardlib::Deck::generated();
       }
       
       deck_.shuffle(current_seed_);
@@ -1242,7 +1243,9 @@ void PyramidGame::initializeMultiDeckGame() {
     }
 
     if (!loaded) {
-      throw std::runtime_error("Could not find cards.zip in any search path");
+      // Play with cards drawn by the program instead
+      std::cerr << "Could not find cards.zip; using drawn cards instead.\n";
+      multi_deck_ = cardlib::MultiDeck::generated(num_decks);
     }
     
     multi_deck_.shuffle(current_seed_);
@@ -1504,6 +1507,31 @@ void PyramidGame::setupMenuBar() {
                    }),
                    this);
   gtk_menu_shell_append(GTK_MENU_SHELL(optionsMenu), soundItem);
+
+  // Win animation: random, exploding cards or falling cards
+  GtkWidget *winAnimItem = gtk_menu_item_new_with_mnemonic("_Win Animation");
+  GtkWidget *winAnimMenu = gtk_menu_new();
+  gtk_menu_item_set_submenu(GTK_MENU_ITEM(winAnimItem), winAnimMenu);
+  {
+    static const char *const labels[] = {"_Random", "_Exploding Cards", "_Falling Cards"};
+    GSList *group = nullptr;
+    for (int i = 0; i < 3; i++) {
+      GtkWidget *item = gtk_radio_menu_item_new_with_mnemonic(group, labels[i]);
+      group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(item));
+      gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), win_style_ == i);
+      g_object_set_data(G_OBJECT(item), "win-style", GINT_TO_POINTER(i));
+      g_signal_connect(G_OBJECT(item), "toggled",
+                       G_CALLBACK(+[](GtkCheckMenuItem *item, gpointer data) {
+                         if (gtk_check_menu_item_get_active(item)) {
+                           static_cast<PyramidGame *>(data)->setWinStyle(GPOINTER_TO_INT(
+                               g_object_get_data(G_OBJECT(item), "win-style")));
+                         }
+                       }),
+                       this);
+      gtk_menu_shell_append(GTK_MENU_SHELL(winAnimMenu), item);
+    }
+  }
+  gtk_menu_shell_append(GTK_MENU_SHELL(optionsMenu), winAnimItem);
 
   gtk_menu_shell_append(GTK_MENU_SHELL(menubar), optionsMenuItem);
 
@@ -1770,6 +1798,9 @@ bool PyramidGame::loadSettings() {
 
   std::string line;
   while (std::getline(file, line)) {
+    if (line.compare(0, 14, "win_animation=") == 0) {
+      win_style_ = falling_cards::styleFromName(line.substr(14));
+    }
     if (line.substr(0, 10) == "card_back=") {
       custom_back_path_ = line.substr(10);
       std::cerr << "Loaded custom back path: " << custom_back_path_ << std::endl;
@@ -1797,6 +1828,8 @@ void PyramidGame::saveSettings() {
     std::cerr << "Could not save settings" << std::endl;
     return;
   }
+
+  file << "win_animation=" << falling_cards::styleName(win_style_) << std::endl;
 
   if (!custom_back_path_.empty()) {
     file << "card_back=" << custom_back_path_ << std::endl;

@@ -54,6 +54,8 @@ struct CardImage {
 class MultiDeck {
 public:
     // Constructors
+    // Decks with card pictures drawn by the program (no cards.zip)
+    static MultiDeck generated(size_t num_decks);
     MultiDeck(size_t num_decks = 1);
     MultiDeck(size_t num_decks, const std::string &zip_path);
 
@@ -99,6 +101,9 @@ public:
   // Constructors
   Deck();                                     // Creates a standard 52-card deck
   explicit Deck(const std::string &zip_path); // Loads cards from a ZIP file
+  // A deck with card pictures drawn by the program, for when there is no
+  // cards.zip (see shared/generated_cards.h)
+  static Deck generated();
 
   // Deck operations
   void shuffle(unsigned seed = std::random_device{}());

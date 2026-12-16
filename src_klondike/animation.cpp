@@ -70,6 +70,14 @@ void SolitaireGame::updateWinAnimation() {
   if (!win_animation_active_)
     return;
 
+  if (falling_win_) {
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.step(area.width, area.height, current_card_width_, current_card_height_);
+    refreshDisplay();
+    return;
+  }
+
   // Launch new cards periodically
   launch_timer_ += ANIMATION_INTERVAL;
   if (launch_timer_ >= 100) { // Launch a new card every 100ms
@@ -234,6 +242,12 @@ void SolitaireGame::startWinAnimation() {
   }
 
   // Set up animation timer
+  // Falling cards or exploding cards this time
+  falling_win_ = falling_cards::pickFalling(win_style_);
+  if (falling_win_) {
+    startFallingWin();
+  }
+
   animation_timer_id_ =
       g_timeout_add(ANIMATION_INTERVAL, onAnimationTick, this);
 }
@@ -368,6 +382,8 @@ void SolitaireGame::stopWinAnimation() {
     return;
 
   win_animation_active_ = false;
+  falling_.reset();
+  falling_win_ = false;
 
   // First, stop the animation timer
   if (animation_timer_id_ > 0) {
@@ -645,4 +661,21 @@ void SolitaireGame::drawTableauDuringDealAnimation(size_t pile_index, const std:
 #endif      
     }
   }
+}
+
+// The falling cards win animation: the cards leave the foundations one after
+// another and bounce along the bottom of the window, leaving a trail.
+void SolitaireGame::startFallingWin() {
+  const auto &piles = foundation_;
+  std::vector<std::pair<double, double>> starts;
+  for (size_t i = 0; i < piles.size(); i++) {
+    starts.push_back({static_cast<double>(current_card_spacing_ + (3 + i) * (current_card_width_ + current_card_spacing_)),
+                      static_cast<double>(current_card_spacing_)});
+  }
+  falling_.start(piles, starts);
+}
+
+void SolitaireGame::setWinStyle(int style) {
+  win_style_ = style;
+  saveSettings();
 }

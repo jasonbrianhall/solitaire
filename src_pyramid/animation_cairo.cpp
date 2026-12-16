@@ -290,6 +290,16 @@ void PyramidGame::drawDraggedCards() {
 
 // Draw the win animation effects
 void PyramidGame::drawWinAnimation() {
+  if (falling_win_) {
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.drawCairo(buffer_cr_, area.width, area.height,
+                       [this](cairo_t *cr, const cardlib::Card &c, int x, int y) {
+                         drawCard(cr, x, y, &c, true);
+                       });
+    return;
+  }
+
   for (const auto &anim_card : animated_cards_) {
     if (!anim_card.active)
       continue;

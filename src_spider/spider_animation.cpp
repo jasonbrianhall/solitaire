@@ -11,6 +11,14 @@ void SolitaireGame::updateWinAnimation() {
   if (!win_animation_active_)
     return;
 
+  if (falling_win_) {
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.step(area.width, area.height, current_card_width_, current_card_height_);
+    refreshDisplay();
+    return;
+  }
+
   // Launch new cards periodically
   launch_timer_ += ANIMATION_INTERVAL;
   if (launch_timer_ >= 100) { // Launch a new card every 100ms
@@ -157,6 +165,12 @@ gtk_widget_destroy(dialog);
   }
 
   // Set up animation timer
+  // Falling cards or exploding cards this time
+  falling_win_ = falling_cards::pickFalling(win_style_);
+  if (falling_win_) {
+    startFallingWin();
+  }
+
   animation_timer_id_ =
       g_timeout_add(ANIMATION_INTERVAL, onAnimationTick, this);
 }
@@ -167,6 +181,8 @@ void SolitaireGame::stopWinAnimation() {
     return;
 
   win_animation_active_ = false;
+  falling_.reset();
+  falling_win_ = false;
 
   // First, stop the animation timer
   if (animation_timer_id_ > 0) {
@@ -804,6 +820,24 @@ void SolitaireGame::drawDraggedCards(cairo_t *cr) {
 
 // Draw win animation
 void SolitaireGame::drawWinAnimation(cairo_t *cr) {
+  if (falling_win_) {
+#ifdef USEOPENGL
+    if (rendering_engine_ == RenderingEngine::OPENGL) {
+      for (const auto &stamp : falling_.stamps()) {
+        drawCard_gl(stamp.card, stamp.x, stamp.y, true);
+      }
+      return;
+    }
+#endif
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.drawCairo(cr, area.width, area.height,
+                       [this](cairo_t *cr, const cardlib::Card &c, int x, int y) {
+                         drawCard(cr, x, y, &c, true);
+                       });
+    return;
+  }
+
   for (const auto &anim_card : animated_cards_) {
     if (!anim_card.active)
       continue;
@@ -2098,4 +2132,29 @@ void SolitaireGame::refreshCardCache() {
       }
     }
   }
+}
+
+// The falling cards win animation: the cards leave the foundations one after
+// another and bounce along the bottom of the window, leaving a trail.
+void SolitaireGame::startFallingWin() {
+  // a whole ordered deck: Ace to King of each suit, the King on top
+  std::vector<std::vector<cardlib::Card>> piles(8);
+  static const cardlib::Suit suits[] = {cardlib::Suit::HEARTS, cardlib::Suit::SPADES,
+                                        cardlib::Suit::DIAMONDS, cardlib::Suit::CLUBS};
+  for (size_t i = 0; i < piles.size(); i++) {
+    for (int r = 1; r <= 13; r++) {
+      piles[i].push_back(cardlib::Card(suits[i % 4], static_cast<cardlib::Rank>(r)));
+    }
+  }
+  std::vector<std::pair<double, double>> starts;
+  for (size_t i = 0; i < piles.size(); i++) {
+    starts.push_back({static_cast<double>(current_card_spacing_ + i * (current_card_width_ + current_card_spacing_)),
+                      static_cast<double>(current_card_spacing_)});
+  }
+  falling_.start(piles, starts);
+}
+
+void SolitaireGame::setWinStyle(int style) {
+  win_style_ = style;
+  saveSettings();
 }

@@ -3,6 +3,7 @@
 
 #include "cardlib.h"
 #include "../shared/undo_history.h"
+#include "../shared/falling_cards.h"
 #include <gtk/gtk.h>
 #include <memory>
 #include <optional>
@@ -278,6 +279,13 @@ private:
     playSound(GameSoundEvent::CardFlip);
     refreshDisplay();
   }
+
+  // Win animation: random, exploding or falling cards (Options menu)
+  int win_style_ = falling_cards::STYLE_RANDOM;
+  bool falling_win_ = false;
+  falling_cards::Animation falling_;
+  void startFallingWin();
+  void setWinStyle(int style);
 
   void refreshDisplay();
   

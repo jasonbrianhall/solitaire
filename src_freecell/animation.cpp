@@ -14,6 +14,14 @@ void FreecellGame::updateWinAnimation() {
   if (!win_animation_active_)
     return;
 
+  if (falling_win_) {
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.step(area.width, area.height, current_card_width_, current_card_height_);
+    refreshDisplay();
+    return;
+  }
+
   // Launch new cards periodically
   launch_timer_ += ANIMATION_INTERVAL;
   if (launch_timer_ >= 100) { // Launch a new card every 100ms
@@ -394,6 +402,8 @@ void FreecellGame::stopWinAnimation() {
     return;
 
   win_animation_active_ = false;
+  falling_.reset();
+  falling_win_ = false;
 
   // Stop the animation timer
   if (animation_timer_id_ > 0) {
@@ -763,6 +773,12 @@ void FreecellGame::startWinAnimation() {
   }
 
   // Set up animation timer
+  // Falling cards or exploding cards this time
+  falling_win_ = falling_cards::pickFalling(win_style_);
+  if (falling_win_) {
+    startFallingWin();
+  }
+
   animation_timer_id_ = g_timeout_add(ANIMATION_INTERVAL, onAnimationTick, this);
   animated_freecell_cards_.clear();
   animated_freecell_cards_.resize(4, false);
@@ -1162,6 +1178,24 @@ void FreecellGame::drawAnimations() {
 
 // Draw the win animation (exploding cards)
 void FreecellGame::drawWinAnimation() {
+  if (falling_win_) {
+#ifdef USEOPENGL
+    if (rendering_engine_ == RenderingEngine::OPENGL) {
+      for (const auto &stamp : falling_.stamps()) {
+        drawCard_gl(stamp.card, stamp.x, stamp.y, true);
+      }
+      return;
+    }
+#endif
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.drawCairo(buffer_cr_, area.width, area.height,
+                       [this](cairo_t *cr, const cardlib::Card &c, int x, int y) {
+                         drawCard(cr, x, y, &c);
+                       });
+    return;
+  }
+
   for (const auto &anim_card : animated_cards_) {
     if (!anim_card.active) {
       continue;
@@ -1301,4 +1335,21 @@ void FreecellGame::launchCardFromFreecell() {
   // If we get here, there were no cards in any pile
   // This shouldn't happen if we've initialized correctly
   current_pile_index = (current_pile_index + 1) % 4;
+}
+
+// The falling cards win animation: the cards leave the foundations one after
+// another and bounce along the bottom of the window, leaving a trail.
+void FreecellGame::startFallingWin() {
+  const auto &piles = foundation_;
+  std::vector<std::pair<double, double>> starts;
+  for (size_t i = 0; i < piles.size(); i++) {
+    starts.push_back({static_cast<double>(allocation.width - (4 - i) * (current_card_width_ + current_card_spacing_)),
+                      static_cast<double>(current_card_spacing_)});
+  }
+  falling_.start(piles, starts);
+}
+
+void FreecellGame::setWinStyle(int style) {
+  win_style_ = style;
+  saveSettings();
 }

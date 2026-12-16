@@ -1,3 +1,4 @@
+#include "../shared/generated_cards.h"
 #include "cardlib.h"
 #include <algorithm>
 #include <cstring>
@@ -27,6 +28,32 @@ Deck::Deck() : include_jokers_(false), use_alternate_art_(false) {
 Deck::Deck(const std::string &zip_path)
     : include_jokers_(false), use_alternate_art_(false) {
   loadCardsFromZip(zip_path);
+}
+
+Deck Deck::generated() {
+  // Drawn once and shared by every deck made after that (about half a
+  // second for the 53 pictures)
+  static std::vector<CardImage> faces;
+  static CardImage back;
+  if (faces.empty()) {
+    for (int s = 0; s < 4; ++s) {
+      for (int r = 1; r <= 13; ++r) {
+        CardImage img;
+        img.filename = generated_cards::fileName(s, r);
+        img.data = generated_cards::makePng(s, r);
+        img.card_info = Card(static_cast<Suit>(s), static_cast<Rank>(r));
+        faces.push_back(std::move(img));
+      }
+    }
+    back.filename = "back.png";
+    back.data = generated_cards::makePng(-1, 0);
+  }
+  Deck deck;
+  deck.card_images_ = faces;
+  deck.card_back_image_ = back;
+  deck.cards_.clear();
+  for (const auto &img : faces) deck.cards_.push_back(*img.card_info);
+  return deck;
 }
 
 void Deck::shuffle(unsigned seed) {
@@ -414,6 +441,14 @@ MultiDeck::MultiDeck(size_t num_decks)
 MultiDeck::MultiDeck(size_t num_decks, const std::string &zip_path)
     : include_jokers_(false), use_alternate_art_(false) {
     loadCardsFromZip(zip_path, num_decks);
+}
+
+MultiDeck MultiDeck::generated(size_t num_decks) {
+    MultiDeck multi(0);
+    for (size_t i = 0; i < num_decks; ++i) {
+        multi.decks_.push_back(Deck::generated());
+    }
+    return multi;
 }
 
 void MultiDeck::initializeMultiDeck(size_t num_decks) {

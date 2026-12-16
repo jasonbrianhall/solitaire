@@ -139,6 +139,14 @@ void PyramidGame::updateWinAnimation() {
   if (!win_animation_active_)
     return;
 
+  if (falling_win_) {
+    GtkAllocation area;
+    gtk_widget_get_allocation(game_area_, &area);
+    falling_.step(area.width, area.height, current_card_width_, current_card_height_);
+    refreshDisplay();
+    return;
+  }
+
   // Launch new cards periodically - faster launch for more exciting finale!
   launch_timer_ += ANIMATION_INTERVAL;
   if (launch_timer_ >= 40) { // Launch a new card every 40ms (was 100ms) - 2.5x faster!
@@ -337,6 +345,12 @@ void PyramidGame::startWinAnimation() {
   }
 
   // Set up animation timer
+  // Falling cards or exploding cards this time
+  falling_win_ = falling_cards::pickFalling(win_style_);
+  if (falling_win_) {
+    startFallingWin();
+  }
+
   animation_timer_id_ =
       g_timeout_add(ANIMATION_INTERVAL, onAnimationTick, this);
 }
@@ -471,6 +485,8 @@ void PyramidGame::stopWinAnimation() {
     return;
 
   win_animation_active_ = false;
+  falling_.reset();
+  falling_win_ = false;
 
   // First, stop the animation timer
   if (animation_timer_id_ > 0) {
@@ -833,4 +849,29 @@ void PyramidGame::drawTableauDuringDealAnimation(size_t pile_index, const std::v
 #endif      
     }
   }
+}
+
+// The falling cards win animation: the cards leave the foundations one after
+// another and bounce along the bottom of the window, leaving a trail.
+void PyramidGame::startFallingWin() {
+  // a whole ordered deck: Ace to King of each suit, the King on top
+  std::vector<std::vector<cardlib::Card>> piles(4);
+  static const cardlib::Suit suits[] = {cardlib::Suit::HEARTS, cardlib::Suit::SPADES,
+                                        cardlib::Suit::DIAMONDS, cardlib::Suit::CLUBS};
+  for (size_t i = 0; i < piles.size(); i++) {
+    for (int r = 1; r <= 13; r++) {
+      piles[i].push_back(cardlib::Card(suits[i % 4], static_cast<cardlib::Rank>(r)));
+    }
+  }
+  std::vector<std::pair<double, double>> starts;
+  for (size_t i = 0; i < piles.size(); i++) {
+    starts.push_back({static_cast<double>(current_card_spacing_ + (3 + i) * (current_card_width_ + current_card_spacing_)),
+                      static_cast<double>(current_card_spacing_)});
+  }
+  falling_.start(piles, starts);
+}
+
+void PyramidGame::setWinStyle(int style) {
+  win_style_ = style;
+  saveSettings();
 }
