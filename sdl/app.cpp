@@ -128,7 +128,7 @@ void CardApp::loadSettings() {
 }
 
 void CardApp::saveSettings() {
-  settings_.set("deck", art_.deckPath());
+  settings_.set("deck", drawnCards_ ? std::string("drawn") : art_.deckPath());
   settings_.set("back", art_.customBack());
   settings_.setInt("sound", sound::enabled() ? 1 : 0);
   settings_.set("video", video::modeId());
@@ -166,8 +166,13 @@ int CardApp::run(int argc, char **argv) {
   trace("cards");
   // card pictures
   std::string deck = settings_.get("deck");
-  if (deck.empty() || !fileExists(deck)) deck = findFile({"cards.zip"});
-  if (!art_.loadDeck(deck)) printf("No card pictures (cards.zip); drawing the cards\n");
+  drawnCards_ = deck == "drawn";
+  if (drawnCards_) {
+    art_.loadDeck("");
+  } else {
+    if (deck.empty() || !fileExists(deck)) deck = findFile({"cards.zip"});
+    if (!art_.loadDeck(deck)) printf("No card pictures (cards.zip); drawing the cards\n");
+  }
   std::string back = settings_.get("back");
   if (!back.empty()) art_.setCustomBack(back);
 
@@ -303,6 +308,9 @@ void CardApp::buildMenus() {
   opts.items.push_back(snd);
   opts.items.push_back(MenuItem::sep());
   opts.items.push_back(item("Card Deck...", "", [this] { chooseDeck(); }));
+  MenuItem drawn = item("Drawn Cards", "", [this] { setDrawnCards(art_.hasImages()); });
+  drawn.checked = [this] { return !art_.hasImages(); };
+  opts.items.push_back(drawn);
   opts.items.push_back(item("Card Back...", "", [this] { chooseBack(); }));
   opts.items.push_back(item("Display Mode...", "", [this] { chooseMode(); }));
   if (video::canFullscreen()) opts.items.push_back(item("Full Screen", "F11", [] { video::toggleFullscreen(); }));
@@ -395,6 +403,27 @@ static std::string baseName(const std::string &p) {
   return s == std::string::npos ? p : p.substr(s + 1);
 }
 
+// Use the cards drawn by the program, or go back to the card pictures
+void CardApp::setDrawnCards(bool on) {
+  std::string back = art_.customBack();
+  if (on) {
+    art_.loadDeck("");
+  } else {
+    std::string deck = art_.deckPath();
+    if (deck.empty() || !fileExists(deck)) deck = findFile({"cards.zip"});
+    if (!art_.loadDeck(deck)) {
+      message("Card Deck", "There are no card pictures to use: cards.zip wasn't found, so the cards stay drawn.");
+      art_.loadDeck("");
+      on = true;
+    }
+  }
+  drawnCards_ = on;
+  art_.setCustomBack(back);
+  ensureCards();
+  saveSettings();
+  dirty_ = true;
+}
+
 void CardApp::chooseDeck() {
   std::vector<std::string> decks;
   for (const std::string &z : findFiles(".zip")) {
@@ -414,6 +443,7 @@ void CardApp::chooseDeck() {
   }
   showDialog(new ui::ListDialog("Card Deck", names, cur, [this, decks](int i) {
     std::string back = art_.customBack();
+    drawnCards_ = i == 0;
     if (i == 0) art_.loadDeck("");
     else if (!art_.loadDeck(decks[i - 1])) {
       message("Card Deck", "Couldn't read the card pictures in " + decks[i - 1] +

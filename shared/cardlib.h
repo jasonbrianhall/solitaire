@@ -104,6 +104,8 @@ public:
   // A deck with card pictures drawn by the program, for when there is no
   // cards.zip (see shared/generated_cards.h)
   static Deck generated();
+  // Use another deck's card pictures (and back), keeping this deck's cards
+  void useImagesFrom(const Deck &other);
 
   // Deck operations
   void shuffle(unsigned seed = std::random_device{}());

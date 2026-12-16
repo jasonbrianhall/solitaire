@@ -229,6 +229,7 @@ private:
   size_t winNext_ = 0;
   std::vector<Bouncer> bouncers_;
   std::vector<Spark> sparks_;
+  bool drawnCards_ = false;   // the player chose the drawn cards over the pictures
   int winSetting_ = 0;   // 0 random, 1 bouncing cards, 2 exploding cards
   bool exploding_ = false;
   uint32_t launchTimer_ = 0;
@@ -305,6 +306,7 @@ private:
   void showKeys();
   void showAbout();
   void chooseDeck();
+  void setDrawnCards(bool on);
   void chooseBack();
   void chooseMode();
   void askGameNumber();

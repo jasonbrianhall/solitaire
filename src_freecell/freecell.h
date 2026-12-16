@@ -287,6 +287,13 @@ private:
   void startFallingWin();
   void setWinStyle(int style);
 
+  // Drawn cards (shared/generated_cards.h) instead of the cards.zip pictures
+  bool drawn_cards_ = false;          // the player chose them (saved)
+  std::string cards_zip_path_;        // the pictures in use, empty if none found
+  GtkWidget *drawn_cards_item_ = nullptr;
+  bool showingDrawnCards() const { return drawn_cards_ || cards_zip_path_.empty(); }
+  void setDrawnCards(bool on);
+
   void refreshDisplay();
   
   // Card image caching

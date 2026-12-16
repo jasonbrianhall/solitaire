@@ -56,6 +56,11 @@ Deck Deck::generated() {
   return deck;
 }
 
+void Deck::useImagesFrom(const Deck &other) {
+  card_images_ = other.card_images_;
+  card_back_image_ = other.card_back_image_;
+}
+
 void Deck::shuffle(unsigned seed) {
   std::mt19937 gen(seed);
   std::shuffle(cards_.begin(), cards_.end(), gen);

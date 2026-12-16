@@ -697,6 +697,7 @@ void SolitaireGame::initializeGame() {
           deck_ = cardlib::Deck(path);
           deck_.removeJokers();
           loaded = true;
+        cards_zip_path_ = path;
           break;
         } catch (const std::exception &e) {
           std::cerr << "Failed to load cards from " << path << ": " << e.what()
@@ -714,6 +715,14 @@ void SolitaireGame::initializeGame() {
         // Play with cards drawn by the program instead
         std::cerr << "Using drawn cards instead.\n";
         deck_ = cardlib::Deck::generated();
+      }
+
+      // The player chose the drawn cards over the pictures
+      if (drawn_cards_ && !cards_zip_path_.empty()) {
+        deck_.useImagesFrom(cardlib::Deck::generated());
+      }
+      if (drawn_cards_item_) {
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(drawn_cards_item_), showingDrawnCards());
       }
       
       deck_.shuffle(current_seed_);
@@ -1540,6 +1549,20 @@ gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), gameModeItem);
   }
   gtk_menu_shell_append(GTK_MENU_SHELL(optionsMenu), winAnimItem);
 
+  // Drawn cards instead of the card pictures
+  drawn_cards_item_ = gtk_check_menu_item_new_with_mnemonic("_Drawn Cards");
+  gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(drawn_cards_item_), showingDrawnCards());
+  g_signal_connect(G_OBJECT(drawn_cards_item_), "toggled",
+                   G_CALLBACK(+[](GtkCheckMenuItem *item, gpointer data) {
+                     SolitaireGame *game = static_cast<SolitaireGame *>(data);
+                     bool on = gtk_check_menu_item_get_active(item);
+                     if (on != game->showingDrawnCards()) {
+                       game->setDrawnCards(on);
+                     }
+                   }),
+                   this);
+  gtk_menu_shell_append(GTK_MENU_SHELL(optionsMenu), drawn_cards_item_);
+
   gtk_menu_shell_append(GTK_MENU_SHELL(menubar), optionsMenuItem);
 
   // ==================== HELP MENU ====================
@@ -1842,6 +1865,9 @@ bool SolitaireGame::loadSettings() {
 
   std::string line;
   while (std::getline(file, line)) {
+    if (line.compare(0, 12, "drawn_cards=") == 0) {
+      drawn_cards_ = line.substr(12) == "1";
+    }
     if (line.compare(0, 14, "win_animation=") == 0) {
       win_style_ = falling_cards::styleFromName(line.substr(14));
     }
@@ -1874,6 +1900,7 @@ void SolitaireGame::saveSettings() {
   }
 
   file << "win_animation=" << falling_cards::styleName(win_style_) << std::endl;
+  file << "drawn_cards=" << (drawn_cards_ ? 1 : 0) << std::endl;
 
   if (!custom_back_path_.empty()) {
     file << "card_back=" << custom_back_path_ << std::endl;
@@ -1950,6 +1977,11 @@ bool SolitaireGame::loadDeck(const std::string &path) {
     // If we got here, the deck loaded successfully
     cleanupResources();
     deck_ = std::move(new_deck);
+    cards_zip_path_ = path;
+    drawn_cards_ = false;
+    if (drawn_cards_item_) {
+      gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(drawn_cards_item_), false);
+    }
     refreshDisplay();
     return true;
   } catch (const std::exception &e) {
@@ -2457,4 +2489,44 @@ void SolitaireGame::showErrorDialog(const std::string &title,
   
   gtk_dialog_run(GTK_DIALOG(dialog));
   gtk_widget_destroy(dialog);
+}
+
+// Switch between the cards drawn by the program and the cards.zip pictures,
+// keeping the game in play
+void SolitaireGame::setDrawnCards(bool on) {
+  if (on) {
+    deck_.useImagesFrom(cardlib::Deck::generated());
+    drawn_cards_ = true;
+  } else {
+    drawn_cards_ = false;
+    std::vector<std::string> paths;
+    if (!cards_zip_path_.empty()) paths.push_back(cards_zip_path_);
+    paths.push_back("cards.zip");
+    bool found = false;
+    for (const auto &path : paths) {
+      try {
+        cardlib::Deck pictures(path);
+        deck_.useImagesFrom(pictures);
+        cards_zip_path_ = path;
+        found = true;
+        break;
+      } catch (const std::exception &) {
+      }
+    }
+    if (!found) {
+      cards_zip_path_.clear();
+      GtkWidget *dialog = gtk_message_dialog_new(
+          GTK_WINDOW(window_), GTK_DIALOG_DESTROY_WITH_PARENT, GTK_MESSAGE_INFO,
+          GTK_BUTTONS_OK, "cards.zip wasn't found, so the cards stay drawn.");
+      gtk_dialog_run(GTK_DIALOG(dialog));
+      gtk_widget_destroy(dialog);
+    }
+  }
+  if (drawn_cards_item_) {
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(drawn_cards_item_), showingDrawnCards());
+  }
+  clearAndRebuildCaches();
+  refreshCardCache();
+  saveSettings();
+  refreshDisplay();
 }
