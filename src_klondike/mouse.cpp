@@ -5,6 +5,7 @@
 gboolean SolitaireGame::onButtonPress(GtkWidget *widget, GdkEventButton *event,
                                       gpointer data) {
   SolitaireGame *game = static_cast<SolitaireGame *>(data);
+  game->recordUndoPoint();   // undo: the board before this click
 
   game->keyboard_navigation_active_ = false;
   game->keyboard_selection_active_ = false;

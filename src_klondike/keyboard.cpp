@@ -5,6 +5,12 @@
 gboolean SolitaireGame::onKeyPress(GtkWidget *widget, GdkEventKey *event,
                                    gpointer data) {
   SolitaireGame *game = static_cast<SolitaireGame *>(data);
+  game->recordUndoPoint();   // undo: the board before this key
+  if ((event->state & GDK_CONTROL_MASK) &&
+      (event->keyval == GDK_KEY_z || event->keyval == GDK_KEY_Z)) {
+    game->undoMove();
+    return TRUE;
+  }
 
 if (game->win_animation_active_) {
   game->stopWinAnimation();

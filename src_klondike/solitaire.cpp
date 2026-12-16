@@ -805,6 +805,7 @@ std::vector<cardlib::Card> &SolitaireGame::getPileReference(int pile_index) {
 }
 
 void SolitaireGame::deal() {
+  undo_.reset();   // a new board: nothing to undo
   // Clear all piles first
   stock_.clear();
   waste_.clear();
@@ -1118,6 +1119,7 @@ void SolitaireGame::initializeMultiDeckGame() {
 
 
 void SolitaireGame::dealMultiDeck() {
+  undo_.reset();   // a new board: nothing to undo
   // Clear all piles first
   stock_.clear();
   waste_.clear();
@@ -1270,6 +1272,17 @@ void SolitaireGame::setupMenuBar() {
                   }), 
                   this);
   gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), restartGameItem);
+
+  // Undo the last move
+  GtkWidget *undoItem = gtk_menu_item_new_with_mnemonic("_Undo (Ctrl+Z)");
+  g_signal_connect(G_OBJECT(undoItem), "activate",
+                   G_CALLBACK(+[](GtkWidget *, gpointer data) {
+                     SolitaireGame *game = static_cast<SolitaireGame *>(data);
+                     game->recordUndoPoint();
+                     game->undoMove();
+                   }),
+                   this);
+  gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), undoItem);
 
   // Enter Seed
   GtkWidget *seedItem = gtk_menu_item_new_with_label("Enter Seed...");
@@ -1706,6 +1719,7 @@ void SolitaireGame::onAbout(GtkWidget * /* widget */, gpointer data) {
 }
 
 void SolitaireGame::dealTestLayout() {
+  undo_.reset();   // a new board: nothing to undo
   // Clear all piles
   if (win_animation_active_) {
     stopWinAnimation();

@@ -174,6 +174,7 @@ void FreecellGame::initializeGame() {
 }
 
 void FreecellGame::deal() {
+  undo_.reset();   // a new board: nothing to undo
   // Clear all piles first
   freecells_.clear();
   foundation_.clear();
@@ -688,6 +689,17 @@ void FreecellGame::setupMenuBar() {
                   }), 
                   this);
   gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), restartGameItem);
+
+  // Undo the last move
+  GtkWidget *undoItem = gtk_menu_item_new_with_mnemonic("_Undo (Ctrl+Z)");
+  g_signal_connect(G_OBJECT(undoItem), "activate",
+                   G_CALLBACK(+[](GtkWidget *, gpointer data) {
+                     FreecellGame *game = static_cast<FreecellGame *>(data);
+                     game->recordUndoPoint();
+                     game->undoMove();
+                   }),
+                   this);
+  gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), undoItem);
 
   // Separator
   GtkWidget *sep1 = gtk_separator_menu_item_new();

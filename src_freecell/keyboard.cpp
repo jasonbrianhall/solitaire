@@ -3,6 +3,12 @@
 
 gboolean FreecellGame::onKeyPress(GtkWidget *widget, GdkEventKey *event, gpointer data) {
   FreecellGame *game = static_cast<FreecellGame *>(data);
+  game->recordUndoPoint();   // undo: the board before this key
+  if ((event->state & GDK_CONTROL_MASK) &&
+      (event->keyval == GDK_KEY_z || event->keyval == GDK_KEY_Z)) {
+    game->undoMove();
+    return TRUE;
+  }
 
   // If win animation is active, stop it
   if (game->win_animation_active_) {

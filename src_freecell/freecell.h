@@ -2,6 +2,7 @@
 #define FREECELL_H
 
 #include "cardlib.h"
+#include "../shared/undo_history.h"
 #include <gtk/gtk.h>
 #include <memory>
 #include <optional>
@@ -236,6 +237,48 @@ private:
   static void onToggleFullscreen(GtkWidget *widget, gpointer data);
   void setupEasyGame();
   // Helper functions
+  // ---- Undo (Ctrl+Z, Game > Undo); see shared/undo_history.h ----------
+  struct UndoState {
+    std::vector<std::optional<cardlib::Card>> freecells;
+    std::vector<std::vector<cardlib::Card>> foundation;
+    std::vector<std::vector<cardlib::Card>> tableau;
+    bool operator==(const UndoState &o) const {
+      auto c = [](const cardlib::Card &a, const cardlib::Card &b) { return undo_cmp::card(a, b); };
+      (void)c;
+      return undo_cmp::all(freecells, o.freecells, [](const std::optional<cardlib::Card> &a, const std::optional<cardlib::Card> &b) { return a.has_value() == b.has_value() && (!a || undo_cmp::card(*a, *b)); }) &&
+             undo_cmp::all(foundation, o.foundation, [&](const std::vector<cardlib::Card> &a, const std::vector<cardlib::Card> &b) { return undo_cmp::all(a, b, c); }) &&
+             undo_cmp::all(tableau, o.tableau, [&](const std::vector<cardlib::Card> &a, const std::vector<cardlib::Card> &b) { return undo_cmp::all(a, b, c); });
+    }
+  };
+  UndoHistory<UndoState> undo_;
+  UndoState captureUndoState() const {
+    UndoState s;
+    s.freecells = freecells_;
+    s.foundation = foundation_;
+    s.tableau = tableau_;
+    return s;
+  }
+  bool undoBlocked() const {
+    return dragging_ || deal_animation_active_ || win_animation_active_ ||
+           foundation_move_animation_active_ || auto_finish_active_;
+  }
+  // At the start of each mouse press and key press
+  void recordUndoPoint() {
+    if (!undoBlocked()) undo_.observe(captureUndoState());
+  }
+  void undoMove() {
+    if (undoBlocked()) return;
+    UndoState s;
+    if (!undo_.undo(captureUndoState(), s)) return;
+    freecells_ = s.freecells;
+    foundation_ = s.foundation;
+    tableau_ = s.tableau;
+    keyboard_selection_active_ = false;
+    drag_cards_.clear();
+    playSound(GameSoundEvent::CardFlip);
+    refreshDisplay();
+  }
+
   void refreshDisplay();
   
   // Card image caching

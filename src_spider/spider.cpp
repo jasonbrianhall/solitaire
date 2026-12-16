@@ -424,6 +424,7 @@ std::vector<cardlib::Card> &SolitaireGame::getPileReference(int pile_index) {
 }
 
 void SolitaireGame::deal() {
+  undo_.reset();   // a new board: nothing to undo
   // Determine number of decks based on difficulty
   int num_suits = number_of_suits;  // Default to single suit (difficult)
   
@@ -578,6 +579,7 @@ std::vector<cardlib::Card> SolitaireGame::getDragCards(int pile_index,
 gboolean SolitaireGame::onButtonPress(GtkWidget *widget, GdkEventButton *event,
                                       gpointer data) {
   SolitaireGame *game = static_cast<SolitaireGame *>(data);
+  game->recordUndoPoint();   // undo: the board before this click
 
   if (game->auto_finish_active_ || game->sequence_animation_active_) {
       return TRUE;
@@ -1167,6 +1169,17 @@ void SolitaireGame::setupMenuBar() {
                   this);
   gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), restartGameItem);
 
+  // Undo the last move
+  GtkWidget *undoItem = gtk_menu_item_new_with_mnemonic("_Undo (Ctrl+Z)");
+  g_signal_connect(G_OBJECT(undoItem), "activate",
+                   G_CALLBACK(+[](GtkWidget *, gpointer data) {
+                     SolitaireGame *game = static_cast<SolitaireGame *>(data);
+                     game->recordUndoPoint();
+                     game->undoMove();
+                   }),
+                   this);
+  gtk_menu_shell_append(GTK_MENU_SHELL(gameMenu), undoItem);
+
   // Auto-finish option
   GtkWidget *autoFinishItem = gtk_menu_item_new_with_mnemonic("Auto-_Finish Game");
   g_signal_connect(G_OBJECT(autoFinishItem), "activate",
@@ -1696,6 +1709,7 @@ void SolitaireGame::onAbout(GtkWidget * /* widget */, gpointer data) {
 }
 
 void SolitaireGame::dealTestLayout() {
+  undo_.reset();   // a new board: nothing to undo
   // Clear all piles
   stock_.clear();
   waste_.clear();

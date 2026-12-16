@@ -7,6 +7,7 @@
 gboolean PyramidGame::onButtonPress(GtkWidget *widget, GdkEventButton *event,
                                       gpointer data) {
   PyramidGame *game = static_cast<PyramidGame *>(data);
+  game->recordUndoPoint();   // undo: the board before this click
 
   game->keyboard_navigation_active_ = false;
   game->keyboard_selection_active_ = false;

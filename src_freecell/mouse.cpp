@@ -6,6 +6,7 @@
 
 gboolean FreecellGame::onButtonPress(GtkWidget *widget, GdkEventButton *event, gpointer data) {
   FreecellGame *game = static_cast<FreecellGame *>(data);
+  game->recordUndoPoint();   // undo: the board before this click
 
   // Reset keyboard navigation when using mouse
   game->keyboard_navigation_active_ = false;

@@ -11,6 +11,7 @@
 
 #include <gtk/gtk.h>
 #include "cardlib.h"
+#include "../shared/undo_history.h"
 
 #ifdef USEOPENGL
 #include <glm/glm.hpp>
@@ -508,6 +509,54 @@ private:
   // ========================================================================
   std::pair<int, int> getPileAt(int x, int y) const;
   std::pair<int, int> getPileLocation(int pile_index) const;
+  // ---- Undo (Ctrl+Z, Game > Undo); see shared/undo_history.h ----------
+  struct UndoState {
+    std::vector<cardlib::Card> stock, waste;
+    std::vector<std::vector<cardlib::Card>> foundation;
+    std::vector<std::vector<TableauCard>> tableau;
+    int redeals = 0;
+    bool operator==(const UndoState &o) const {
+      auto c = [](const cardlib::Card &a, const cardlib::Card &b) { return undo_cmp::card(a, b); };
+      (void)c;
+      return redeals == o.redeals && undo_cmp::all(stock, o.stock, c) && undo_cmp::all(waste, o.waste, c) &&
+             undo_cmp::all(foundation, o.foundation, [&](const std::vector<cardlib::Card> &a, const std::vector<cardlib::Card> &b) { return undo_cmp::all(a, b, c); }) &&
+             undo_cmp::all(tableau, o.tableau, [](const std::vector<TableauCard> &a, const std::vector<TableauCard> &b) { return undo_cmp::all(a, b, [](const TableauCard &a, const TableauCard &b) { return undo_cmp::card(a.card, b.card) && a.face_up == b.face_up && a.removed == b.removed; }); });
+    }
+  };
+  UndoHistory<UndoState> undo_;
+  UndoState captureUndoState() const {
+    UndoState s;
+    s.stock = stock_;
+    s.waste = waste_;
+    s.foundation = foundation_;
+    s.tableau = tableau_;
+    s.redeals = stock_redeals_;
+    return s;
+  }
+  bool undoBlocked() const {
+    return dragging_ || deal_animation_active_ || win_animation_active_ ||
+           foundation_move_animation_active_ || stock_to_waste_animation_active_ ||
+           auto_finish_active_;
+  }
+  // At the start of each mouse press and key press
+  void recordUndoPoint() {
+    if (!undoBlocked()) undo_.observe(captureUndoState());
+  }
+  void undoMove() {
+    if (undoBlocked()) return;
+    UndoState s;
+    if (!undo_.undo(captureUndoState(), s)) return;
+    stock_ = s.stock;
+    waste_ = s.waste;
+    foundation_ = s.foundation;
+    tableau_ = s.tableau;
+    stock_redeals_ = s.redeals;
+    keyboard_selection_active_ = false;
+    drag_cards_.clear();
+    playSound(GameSoundEvent::CardFlip);
+    refreshDisplay();
+  }
+
   void refreshDisplay();
   void toggleFullscreen();
   void restartGame();
